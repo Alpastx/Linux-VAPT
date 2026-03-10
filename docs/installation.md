@@ -1,17 +1,17 @@
 # Installation
 
-LinVAPT can be run in two ways: inside a Docker container (recommended for portability and reproducibility) or natively on a RHEL-compatible system.
+LinVAPT can be run in two ways: inside a Docker container (recommended) or natively on any supported Linux system.
 
 ---
 
 ## Option 1: Docker (Recommended)
 
-Docker is the easiest method. It provides a pre-configured Rocky Linux 9 environment with all security tools pre-installed.
+Docker is the easiest method. The scanner container is based on **Kali Linux Rolling**, which ships every security tool LinVAPT needs — nmap, lynis, testssl.sh, zaproxy, openscap, nikto, gobuster, hydra and more — directly from the Kali apt repositories. No manual tool installation required.
 
 ### Prerequisites
 
 - Docker Engine 24+ and Docker Compose v2
-- Sufficient disk space (~3 GB for images)
+- Sufficient disk space (~4–5 GB for Kali image + tools)
 
 ### Steps
 
@@ -44,11 +44,21 @@ Reports are saved to `./reports/` on the host machine (the directory is bind-mou
 
 ---
 
-## Option 2: Native Installation (RHEL / Rocky Linux)
+## Option 2: Native Installation
+
+The install script auto-detects your package manager and installs the correct tools.
+
+### Supported platforms
+
+| Platform | Package Manager | Notes |
+|---|---|---|
+| Kali Linux | apt-get | All tools available in repos — recommended |
+| Debian / Ubuntu | apt-get | Most tools available; ZAP downloaded from GitHub |
+| RHEL 9 / Rocky / AlmaLinux | dnf | Lynis and testssl.sh cloned from GitHub |
+| CentOS Stream 9 | dnf | Same as RHEL |
 
 ### Prerequisites
 
-- RHEL 9, Rocky Linux 9, AlmaLinux 9, or CentOS Stream 9
 - Python 3.11+
 - Root or sudo access
 
@@ -66,22 +76,25 @@ linvapt --version
 linvapt scan --list-modules
 ```
 
-The install script installs:
-- `nmap` — port scanning
-- `lynis` — system hardening audit (from GitHub)
-- `openscap-scanner` + `scap-security-guide` — compliance scanning
-- `testssl.sh` — SSL/TLS assessment (from GitHub)
-- OWASP ZAP — web application testing
-- Java 17 (required by ZAP)
-- All Python dependencies
+The install script handles:
+
+**Kali / Debian:**
+- `nmap`, `lynis`, `testssl.sh`, `zaproxy`, `openscap-scanner` via apt
+- Extra Kali tools: nikto, gobuster, whatweb, sslscan, hydra, enum4linux
+
+**RHEL / Rocky:**
+- `nmap`, `openscap-scanner` via dnf
+- `lynis`, `testssl.sh` cloned from GitHub
+- OWASP ZAP downloaded from GitHub releases
+- Java 17 installed for ZAP
 
 ### Updating tools
 
 ```bash
-# Update Lynis
+# Update Lynis (if installed from GitHub)
 cd /opt/lynis && git pull
 
-# Update testssl.sh
+# Update testssl.sh (if installed from GitHub)
 cd /opt/testssl.sh && git pull
 
 # Update the Python package

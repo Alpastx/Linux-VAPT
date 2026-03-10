@@ -5,7 +5,7 @@
 ### Linux Vulnerability Assessment & Penetration Testing Scanner
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![Platform](https://img.shields.io/badge/Platform-RHEL%20%2F%20Rocky%20Linux-EE0000?style=flat-square&logo=redhat&logoColor=white)](https://rockylinux.org)
+[![Platform](https://img.shields.io/badge/Container-Kali%20Linux-557C94?style=flat-square&logo=kalilinux&logoColor=white)](https://kali.org)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
 [![Tests](https://img.shields.io/badge/Tests-95%20passing-22c55e?style=flat-square)](./tests)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](./LICENSE)
@@ -64,14 +64,14 @@ It is designed for:
 
 ### Docker (Recommended)
 
-No local tool installation needed. Everything runs inside a Rocky Linux 9 container.
+No local tool installation needed. Everything runs inside a **Kali Linux** container — nmap, lynis, testssl.sh, zaproxy, openscap, nikto, gobuster, hydra and more are all pre-installed.
 
 ```bash
 # Clone the repo
 git clone https://github.com/youruser/linvapt.git
 cd linvapt
 
-# Build the scanner image (first time ~5 min)
+# Build the Kali scanner image (first time ~5–8 min)
 docker compose build scanner
 
 # Run a full scan — reports land in ./reports/
@@ -80,16 +80,18 @@ docker compose run --rm scanner linvapt scan --all
 # Run specific modules only
 docker compose run --rm scanner linvapt scan --module port_scan --module privesc
 
-# Generate all report formats
+# Generate all report formats including the HTML dashboard
 docker compose run --rm scanner linvapt scan --all --format json,csv,txt,html
 ```
 
 Reports are written to `./reports/` on your host machine (bind-mounted into the container).
 
-### Native Installation (RHEL / Rocky Linux 9)
+### Native Installation (Kali / Debian / RHEL)
+
+The installer detects your package manager and installs the correct packages:
 
 ```bash
-# 1. Install system security tools
+# 1. Install all system security tools (works on Kali, Debian, Ubuntu, RHEL, Rocky)
 sudo bash scripts/install_tools.sh
 
 # 2. Install the Python package (editable mode)
@@ -522,12 +524,15 @@ See [docs/development.md](docs/development.md) for a complete walkthrough with c
 | Report Charts | [Chart.js](https://www.chartjs.org/) |
 | Scheduling | [python-crontab](https://pypi.org/project/python-crontab/) |
 | Process Metrics | [psutil](https://psutil.readthedocs.io/) |
-| Container Base | Rocky Linux 9 (RHEL-compatible) |
+| Container Base | [Kali Linux Rolling](https://hub.docker.com/r/kalilinux/kali-rolling) |
 | Port Scanning | Nmap |
 | System Audit | Lynis |
 | Compliance | OpenSCAP |
 | Web Testing | OWASP ZAP |
 | TLS Analysis | testssl.sh |
+| Web Recon | Nikto, Gobuster, WhatWeb |
+| Password Testing | Hydra |
+| Network Tools | netcat, enum4linux, sslscan |
 
 ---
 

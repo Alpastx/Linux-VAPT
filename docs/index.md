@@ -1,6 +1,6 @@
 # LinVAPT — Linux Security Scanner for VAPT
 
-**LinVAPT** is a modular, command-line vulnerability assessment and penetration testing (VAPT) scanner for Red Hat Enterprise Linux (RHEL) and compatible systems (Rocky Linux, AlmaLinux, CentOS Stream).
+**LinVAPT** is a modular, command-line vulnerability assessment and penetration testing (VAPT) scanner for Linux systems. The Docker container runs on **Kali Linux** (which ships all security tools pre-installed) and can scan any Linux target locally or over SSH.
 
 It detects security threats, analyses system configurations, and generates detailed security reports. Scans can be run locally on the host system or remotely over SSH against multiple targets simultaneously.
 
@@ -41,10 +41,10 @@ echo "root@172.28.0.10:toor" > targets.txt
 docker compose run --rm scanner linvapt scan --all --remote targets.txt
 ```
 
-### Native (RHEL / Rocky Linux)
+### Native (Kali / Debian / RHEL)
 
 ```bash
-sudo bash scripts/install_tools.sh
+sudo bash scripts/install_tools.sh   # auto-detects apt or dnf
 pip install -e ".[dev]"
 linvapt scan --all
 ```

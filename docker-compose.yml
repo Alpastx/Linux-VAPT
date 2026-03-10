@@ -1,11 +1,11 @@
 services:
 
-  # ── LinVAPT Scanner Container ───────────────────────────────────────────────
+  # ── LinVAPT Scanner Container (Kali Linux) ──────────────────────────────────
   scanner:
     build:
       context: .
       dockerfile: Dockerfile
-    image: linvapt:latest
+    image: linvapt-kali:latest
     container_name: linvapt-scanner
     hostname: linvapt-scanner
 
