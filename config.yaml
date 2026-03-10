@@ -1,0 +1,77 @@
+# LinVAPT - Linux VAPT Scanner Configuration
+
+scan:
+  # Target IP/host for network scans (default: localhost)
+  target: "127.0.0.1"
+  # Nmap scan intensity: 1 (sneaky) to 5 (insane)
+  nmap_intensity: 3
+  # Timeout per scanner in seconds
+  scanner_timeout: 300
+
+  # Enable/disable individual scanner modules
+  modules:
+    port_scan: true
+    firewall: true
+    lynis: true
+    openscap: false        # requires scap-security-guide, resource-intensive
+    user_activity: true
+    web_scan: false        # requires OWASP ZAP running; set target_url below
+    ssl_scan: false        # requires testssl.sh and a target with TLS
+    privesc: true
+    file_exposure: true
+    anomaly: true
+
+web:
+  # Target URL for ZAP web scanning
+  target_url: "http://localhost:80"
+  # ZAP API key and daemon address
+  zap_api_key: "linvapt-zap-key"
+  zap_address: "http://localhost:8080"
+
+ssl:
+  # Host:port for testssl.sh scan
+  target: "localhost:443"
+
+anomaly:
+  # Known-good process names (won't be flagged as suspicious)
+  process_whitelist:
+    - "systemd"
+    - "sshd"
+    - "crond"
+    - "python3"
+    - "bash"
+    - "sh"
+    - "ps"
+    - "top"
+    - "grep"
+  # CPU % threshold to flag a process as high-usage
+  cpu_threshold: 80.0
+  # Memory % threshold to flag a process as high-usage
+  mem_threshold: 50.0
+  # Outbound ports considered normal (others flagged)
+  allowed_outbound_ports:
+    - 22
+    - 53
+    - 80
+    - 443
+    - 123
+    - 8080
+
+report:
+  # Output directory (relative to project root or absolute)
+  output_dir: "reports"
+  # Formats to generate: json, csv, txt (any combination)
+  formats:
+    - json
+    - txt
+    - csv
+    - html
+  # Minimum severity to include in file reports (debug info)
+  min_severity: "LOW"
+  # Keep N most recent report sets (0 = unlimited)
+  keep_last: 0
+
+scheduler:
+  # Path to linvapt executable inside the environment
+  command: "linvapt scan --all"
+  log_file: "/var/log/linvapt/scheduled.log"

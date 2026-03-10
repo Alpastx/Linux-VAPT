@@ -1,0 +1,63 @@
+# LinVAPT — Deliberately Vulnerable Target Container
+# Rocky Linux 9 with intentional misconfigurations for VAPT training.
+#
+# WARNING: This container is INTENTIONALLY INSECURE.
+# NEVER expose it to the internet or production networks.
+# For use ONLY in isolated lab/testing environments.
+
+FROM rockylinux:9
+
+LABEL maintainer="Palash"
+LABEL description="LinVAPT Vulnerable Target — intentionally insecure for VAPT training"
+LABEL security.warning="INTENTIONALLY VULNERABLE - LAB USE ONLY"
+
+# ── Base packages ────────────────────────────────────────────────────────────
+RUN dnf update -y && dnf install -y \
+    # SSH
+    openssh-server \
+    openssh-clients \
+    # FTP
+    vsftpd \
+    # Web server
+    nginx \
+    # Database (MariaDB = MySQL-compatible)
+    mariadb-server \
+    mariadb \
+    # Redis
+    redis \
+    # Network utilities
+    net-tools \
+    iproute \
+    nmap-ncat \
+    # Shell and utilities
+    bash \
+    sudo \
+    procps-ng \
+    util-linux \
+    crontabs \
+    cronie \
+    at \
+    # Python (for planted scripts)
+    python3 \
+    # Text editors with SUID potential
+    vim-enhanced \
+    nano \
+    # Find utility
+    findutils \
+    # SSL tools for generating weak certs
+    openssl \
+    # Log utilities
+    rsyslog \
+    && dnf clean all
+
+# ── Copy and run vulnerability setup script ───────────────────────────────────
+COPY scripts/setup_vulnerable.sh /setup_vulnerable.sh
+RUN chmod +x /setup_vulnerable.sh && /setup_vulnerable.sh
+
+# ── Entrypoint: start all services ───────────────────────────────────────────
+COPY scripts/entrypoint_target.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+EXPOSE 21 22 80 443 3306 6379
+
+CMD ["/entrypoint.sh"]

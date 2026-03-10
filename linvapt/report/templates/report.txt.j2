@@ -1,0 +1,40 @@
+================================================================================
+  LinVAPT — Linux Security Scanner for VAPT
+  Report generated: {{ scan_time }}
+  Target: {{ target }}
+  Duration: {{ duration }}s
+================================================================================
+
+EXECUTIVE SUMMARY
+-----------------
+Total Findings: {{ total_findings }}
+  CRITICAL : {{ counts.CRITICAL }}
+  HIGH     : {{ counts.HIGH }}
+  MEDIUM   : {{ counts.MEDIUM }}
+  LOW      : {{ counts.LOW }}
+
+Modules Run  : {{ modules_run | join(', ') }}
+{% if failed_modules %}
+Failed Modules: {{ failed_modules | join(', ') }}
+{% endif %}
+
+================================================================================
+FINDINGS (sorted by severity)
+================================================================================
+{% for category, findings in findings_by_category.items() %}
+
+--- {{ category | upper }} ---
+{% for f in findings %}
+[{{ f.severity }}] {{ f.title }}
+  Description : {{ f.description | wordwrap(72, wrapstring='\n              ') }}
+  Remediation : {{ f.remediation | wordwrap(72, wrapstring='\n              ') }}
+  Evidence    : {{ f.evidence[:200] if f.evidence else 'N/A' }}
+  Tags        : {{ f.tags | join(', ') if f.tags else 'none' }}
+  ID          : {{ f.finding_id }}
+  Timestamp   : {{ f.timestamp }}
+{% endfor %}
+{% endfor %}
+
+================================================================================
+END OF REPORT
+================================================================================

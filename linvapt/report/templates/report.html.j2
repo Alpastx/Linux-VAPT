@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinVAPT Report — {{ target }} — {{ scan_time[:10] }}</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #21262d;
+    --bg4: #30363d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --text3: #6e7681;
+    --critical: #ff4444;
+    --critical-bg: #3d0f0f;
+    --critical-border: #8b1a1a;
+    --high: #f97316;
+    --high-bg: #2d1b08;
+    --high-border: #7c3a00;
+    --medium: #eab308;
+    --medium-bg: #2d2208;
+    --medium-border: #7c5d00;
+    --low: #3b82f6;
+    --low-bg: #0d1d3b;
+    --low-border: #1e3a6e;
+    --green: #22c55e;
+    --purple: #a78bfa;
+    --accent: #58a6ff;
+    --radius: 8px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── Top Nav ── */
+  .navbar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .navbar-brand {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+  }
+  .navbar-brand span { color: var(--text2); font-weight: 400; font-size: 14px; }
+  .navbar-right {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid;
+  }
+  .badge-critical { background: var(--critical-bg); color: var(--critical); border-color: var(--critical-border); }
+  .badge-high     { background: var(--high-bg);     color: var(--high);     border-color: var(--high-border); }
+  .badge-medium   { background: var(--medium-bg);   color: var(--medium);   border-color: var(--medium-border); }
+  .badge-low      { background: var(--low-bg);      color: var(--low);      border-color: var(--low-border); }
+
+  /* ── Layout ── */
+  .container { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  /* ── Hero ── */
+  .hero {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    display: flex;
+    gap: 40px;
+    align-items: flex-start;
+  }
+  .hero-info { flex: 1; }
+  .hero-title { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
+  .hero-meta { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 28px; }
+  .meta-item { display: flex; flex-direction: column; }
+  .meta-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text3); }
+  .meta-value { font-size: 14px; font-weight: 600; color: var(--text); margin-top: 2px; }
+  .hero-chart { width: 200px; flex-shrink: 0; }
+  .chart-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto; }
+  .chart-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    text-align: center; pointer-events: none;
+  }
+  .chart-center .count { font-size: 28px; font-weight: 800; color: var(--text); line-height: 1; }
+  .chart-center .label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; }
+
+  /* ── Severity Cards ── */
+  .sev-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .sev-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .sev-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+  }
+  .sev-card.critical::before { background: var(--critical); }
+  .sev-card.high::before     { background: var(--high); }
+  .sev-card.medium::before   { background: var(--medium); }
+  .sev-card.low::before      { background: var(--low); }
+  .sev-card:hover { border-color: var(--text3); transform: translateY(-1px); }
+  .sev-card.active.critical { background: var(--critical-bg); border-color: var(--critical); }
+  .sev-card.active.high     { background: var(--high-bg);     border-color: var(--high); }
+  .sev-card.active.medium   { background: var(--medium-bg);   border-color: var(--medium); }
+  .sev-card.active.low      { background: var(--low-bg);      border-color: var(--low); }
+  .sev-num  { font-size: 36px; font-weight: 800; line-height: 1; }
+  .sev-card.critical .sev-num { color: var(--critical); }
+  .sev-card.high     .sev-num { color: var(--high); }
+  .sev-card.medium   .sev-num { color: var(--medium); }
+  .sev-card.low      .sev-num { color: var(--low); }
+  .sev-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); margin-top: 4px; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .search-box {
+    flex: 1;
+    min-width: 240px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 14px 8px 38px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='M21 21l-4.35-4.35'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 12px center;
+    transition: border-color 0.15s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text3); }
+  .filter-btn {
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { border-color: var(--text3); color: var(--text); }
+  .filter-btn.active-all { background: var(--accent); color: #0d1117; border-color: var(--accent); font-weight: 700; }
+  .filter-btn.active-critical { background: var(--critical); color: #fff; border-color: var(--critical); }
+  .filter-btn.active-high     { background: var(--high);     color: #fff; border-color: var(--high); }
+  .filter-btn.active-medium   { background: var(--medium);   color: #0d1117; border-color: var(--medium); }
+  .filter-btn.active-low      { background: var(--low);      color: #fff; border-color: var(--low); }
+
+  .results-count { color: var(--text3); font-size: 13px; margin-left: auto; white-space: nowrap; }
+
+  /* ── Category Sections ── */
+  .category-section { margin-bottom: 16px; }
+  .category-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .category-header:hover { background: var(--bg4); }
+  .category-name { font-weight: 600; font-size: 15px; flex: 1; }
+  .category-count { font-size: 12px; color: var(--text2); background: var(--bg4); padding: 2px 8px; border-radius: 10px; }
+  .chevron { color: var(--text3); font-size: 12px; transition: transform 0.2s; }
+  .category-header.collapsed .chevron { transform: rotate(-90deg); }
+  .category-body { border: 1px solid var(--border); border-top: none; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+
+  /* ── Finding Card ── */
+  .finding {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+  .finding:last-child { border-bottom: none; }
+  .finding:hover { background: var(--bg3); }
+  .finding.hidden { display: none; }
+  .finding-header { display: flex; align-items: flex-start; gap: 10px; }
+  .sev-pill {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .pill-CRITICAL { background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical-border); }
+  .pill-HIGH     { background: var(--high-bg);     color: var(--high);     border: 1px solid var(--high-border); }
+  .pill-MEDIUM   { background: var(--medium-bg);   color: var(--medium);   border: 1px solid var(--medium-border); }
+  .pill-LOW      { background: var(--low-bg);      color: var(--low);      border: 1px solid var(--low-border); }
+  .finding-title { font-weight: 600; font-size: 14px; flex: 1; }
+  .finding-id { font-size: 11px; color: var(--text3); font-family: monospace; margin-left: auto; flex-shrink: 0; }
+
+  .finding-details { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .finding.open .finding-details { display: block; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .detail-block { display: flex; flex-direction: column; gap: 4px; }
+  .detail-block.full { grid-column: 1 / -1; }
+  .detail-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text3); }
+  .detail-text { font-size: 13px; color: var(--text2); white-space: pre-wrap; word-break: break-word; }
+  .detail-text.mono { font-family: "SF Mono", "Fira Code", Consolas, monospace; font-size: 12px; background: var(--bg); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); }
+  .remediation-text { color: var(--green); font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--bg4); color: var(--text3); font-family: monospace; }
+
+  /* ── Module Status ── */
+  .modules-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .module-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid;
+  }
+  .module-chip.ran     { background: #0d2818; color: var(--green); border-color: #1a4d2e; }
+  .module-chip.skipped { background: var(--bg3); color: var(--text3); border-color: var(--border); }
+  .module-chip.failed  { background: var(--critical-bg); color: var(--critical); border-color: var(--critical-border); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  /* ── Section Header ── */
+  .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::before { content: ''; display: block; width: 3px; height: 16px; background: var(--accent); border-radius: 2px; }
+
+  /* ── Print ── */
+  @media print {
+    .navbar, .toolbar, .sev-card, .filter-btn { display: none !important; }
+    .finding-details { display: block !important; }
+    body { background: #fff; color: #000; }
+    .category-header { background: #f5f5f5; }
+    :root { --bg: #fff; --bg2: #f9f9f9; --bg3: #f0f0f0; --text: #111; --text2: #444; --border: #ddd; }
+  }
+
+  /* ── No results ── */
+  .no-results {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--text3);
+    display: none;
+  }
+  .no-results.visible { display: block; }
+</style>
+</head>
+<body>
+
+<!-- ── Navbar ── -->
+<nav class="navbar">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  </svg>
+  <div class="navbar-brand">LinVAPT <span>Security Assessment Report</span></div>
+  <div class="navbar-right">
+    {% for sev, cnt in counts.items() if cnt > 0 %}
+    <span class="badge badge-{{ sev|lower }}">{{ sev }}: {{ cnt }}</span>
+    {% endfor %}
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ── Hero ── -->
+  <div class="hero">
+    <div class="hero-info">
+      <div class="hero-title">Vulnerability Assessment Report</div>
+      <div class="hero-meta">
+        <div class="meta-item"><span class="meta-label">Target</span><span class="meta-value">{{ target }}</span></div>
+        <div class="meta-item"><span class="meta-label">Scan Date</span><span class="meta-value">{{ scan_time[:19].replace("T"," ") }} UTC</span></div>
+        <div class="meta-item"><span class="meta-label">Duration</span><span class="meta-value">{{ duration }}s</span></div>
+        <div class="meta-item"><span class="meta-label">Total Findings</span><span class="meta-value">{{ total_findings }}</span></div>
+        <div class="meta-item"><span class="meta-label">Modules Run</span><span class="meta-value">{{ modules_run|length }}</span></div>
+        <div class="meta-item"><span class="meta-label">Skipped</span><span class="meta-value">{{ skipped_modules|length }}</span></div>
+      </div>
+    </div>
+    <div class="hero-chart">
+      <div class="chart-wrap">
+        <canvas id="donut"></canvas>
+        <div class="chart-center">
+          <div class="count">{{ total_findings }}</div>
+          <div class="label">findings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Severity Cards ── -->
+  <div class="sev-grid">
+    {% set sev_list = [("CRITICAL","critical"),("HIGH","high"),("MEDIUM","medium"),("LOW","low")] %}
+    {% for sev_name, sev_cls in sev_list %}
+    <div class="sev-card {{ sev_cls }}" onclick="filterBySev('{{ sev_name }}', this)">
+      <div class="sev-num">{{ counts.get(sev_name, 0) }}</div>
+      <div class="sev-name">{{ sev_name }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Module Status ── -->
+  <div class="section-title">Module Status</div>
+  <div class="modules-grid" style="margin-bottom:24px;">
+    {% for m in modules_run %}
+    <div class="module-chip ran"><div class="dot"></div>{{ m }}</div>
+    {% endfor %}
+    {% for m in skipped_modules %}
+    <div class="module-chip skipped"><div class="dot"></div>{{ m }}</div>
+    {% endfor %}
+    {% for m in failed_modules %}
+    <div class="module-chip failed"><div class="dot"></div>{{ m }}</div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Findings ── -->
+  <div class="section-title">Findings</div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="search-box" type="text" id="searchBox" placeholder="Search findings by title, description, tags..." oninput="applyFilters()">
+    <button class="filter-btn active-all" id="btn-ALL" onclick="filterBySevBtn('ALL', this)">All</button>
+    <button class="filter-btn" id="btn-CRITICAL" onclick="filterBySevBtn('CRITICAL', this)">Critical</button>
+    <button class="filter-btn" id="btn-HIGH" onclick="filterBySevBtn('HIGH', this)">High</button>
+    <button class="filter-btn" id="btn-MEDIUM" onclick="filterBySevBtn('MEDIUM', this)">Medium</button>
+    <button class="filter-btn" id="btn-LOW" onclick="filterBySevBtn('LOW', this)">Low</button>
+    <span class="results-count" id="resultCount"></span>
+  </div>
+
+  <div id="noResults" class="no-results">No findings match your search.</div>
+
+  <!-- Findings by Category -->
+  <div id="findingsContainer">
+  {% for cat, cat_findings in findings_by_category.items() %}
+  <div class="category-section" data-category="{{ cat }}">
+    <div class="category-header" onclick="toggleCategory(this)">
+      <span class="category-name">{{ cat }}</span>
+      <span class="category-count cat-count">{{ cat_findings|length }}</span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="category-body">
+    {% for f in cat_findings %}
+    <div class="finding"
+         data-severity="{{ f.severity }}"
+         data-search="{{ (f.title ~ ' ' ~ f.description ~ ' ' ~ f.tags|join(' '))|lower }}"
+         onclick="toggleFinding(this)">
+      <div class="finding-header">
+        <span class="sev-pill pill-{{ f.severity }}">{{ f.severity }}</span>
+        <span class="finding-title">{{ f.title }}</span>
+        <span class="finding-id">{{ f.id }}</span>
+      </div>
+      <div class="finding-details">
+        <div class="detail-grid">
+          <div class="detail-block full">
+            <span class="detail-label">Description</span>
+            <span class="detail-text">{{ f.description }}</span>
+          </div>
+          <div class="detail-block full">
+            <span class="detail-label">Remediation</span>
+            <span class="detail-text remediation-text">{{ f.remediation }}</span>
+          </div>
+          {% if f.evidence %}
+          <div class="detail-block full">
+            <span class="detail-label">Evidence</span>
+            <span class="detail-text mono">{{ f.evidence }}</span>
+          </div>
+          {% endif %}
+          {% if f.tags %}
+          <div class="detail-block">
+            <span class="detail-label">Tags</span>
+            <div class="tags">{% for tag in f.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</div>
+          </div>
+          {% endif %}
+          <div class="detail-block">
+            <span class="detail-label">Timestamp</span>
+            <span class="detail-text">{{ f.timestamp[:19].replace("T"," ") if f.timestamp else "—" }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── Donut chart ──
+const counts = {{ counts | tojson }};
+const order  = ["CRITICAL","HIGH","MEDIUM","LOW"];
+const colors = { CRITICAL:"#ff4444", HIGH:"#f97316", MEDIUM:"#eab308", LOW:"#3b82f6" };
+
+const labels = order.filter(k => (counts[k]||0) > 0);
+const data   = labels.map(k => counts[k]||0);
+const cols   = labels.map(k => colors[k]);
+
+new Chart(document.getElementById("donut"), {
+  type: "doughnut",
+  data: { labels, datasets: [{ data, backgroundColor: cols, borderWidth: 2, borderColor: "#161b22", hoverOffset: 4 }] },
+  options: {
+    cutout: "70%", responsive: true, maintainAspectRatio: true, animation: { duration: 600 },
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}` }
+    }}
+  }
+});
+
+// ── State ──
+let activeSev = "ALL";
+
+function filterBySev(sev, card) {
+  filterBySevBtn(sev, null);
+}
+
+function filterBySevBtn(sev, btn) {
+  activeSev = sev;
+  // Update button styles
+  ["ALL","CRITICAL","HIGH","MEDIUM","LOW"].forEach(s => {
+    const b = document.getElementById("btn-"+s);
+    if (!b) return;
+    b.className = "filter-btn";
+    if (s === sev) {
+      b.classList.add("active-" + s.toLowerCase());
+    }
+  });
+  // Update card styles
+  document.querySelectorAll(".sev-card").forEach(c => {
+    c.classList.remove("active");
+    if (sev !== "ALL" && c.classList.contains(sev.toLowerCase())) {
+      c.classList.add("active");
+    }
+  });
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById("searchBox").value.toLowerCase().trim();
+  let visible = 0;
+
+  document.querySelectorAll(".category-section").forEach(section => {
+    let secVisible = 0;
+    section.querySelectorAll(".finding").forEach(f => {
+      const sevMatch = activeSev === "ALL" || f.dataset.severity === activeSev;
+      const searchMatch = !q || f.dataset.search.includes(q);
+      const show = sevMatch && searchMatch;
+      f.classList.toggle("hidden", !show);
+      if (show) { secVisible++; visible++; }
+    });
+    // Hide entire category section if none visible
+    section.style.display = secVisible > 0 ? "" : "none";
+    // Update category count badge
+    const badge = section.querySelector(".cat-count");
+    if (badge) badge.textContent = secVisible;
+  });
+
+  document.getElementById("resultCount").textContent =
+    visible === 0 ? "" : `${visible} finding${visible !== 1 ? "s" : ""}`;
+  document.getElementById("noResults").classList.toggle("visible", visible === 0);
+}
+
+function toggleFinding(el) {
+  // Don't toggle if text was selected
+  if (window.getSelection().toString()) return;
+  el.classList.toggle("open");
+}
+
+function toggleCategory(header) {
+  header.classList.toggle("collapsed");
+  const body = header.nextElementSibling;
+  body.style.display = header.classList.contains("collapsed") ? "none" : "";
+}
+
+// Init
+applyFilters();
+</script>
+</body>
+</html>

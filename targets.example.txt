@@ -1,0 +1,19 @@
+# LinVAPT — Example targets file for remote scanning
+#
+# Format:  username@host:password
+#          username@host:password:port    (custom SSH port)
+#
+# Lines starting with # are ignored. Blank lines are ignored.
+#
+# ── Lab targets ────────────────────────────────────────────────────────────────
+# Default vulnerable container (docker compose up target)
+root@172.28.0.10:toor
+
+# Same container via host-forwarded port (from outside Docker)
+# root@localhost:toor:2222
+
+# ── Multiple targets example ───────────────────────────────────────────────────
+# root@192.168.1.10:toor
+# admin@192.168.1.11:admin123
+# sysadmin@10.0.0.5:P@ssw0rd!2024
+# root@10.0.0.6:password:2222

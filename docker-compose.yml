@@ -1,0 +1,112 @@
+services:
+
+  # ── LinVAPT Scanner Container ───────────────────────────────────────────────
+  scanner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: linvapt:latest
+    container_name: linvapt-scanner
+    hostname: linvapt-scanner
+
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_PTRACE
+      - AUDIT_CONTROL
+      - DAC_READ_SEARCH
+      - SETUID
+    security_opt:
+      - apparmor:unconfined
+    privileged: false
+
+    volumes:
+      - .:/opt/linvapt
+      - ./reports:/opt/linvapt/reports
+      - zap-data:/root/.ZAP
+
+    networks:
+      vapt-lab:
+        ipv4_address: 172.28.0.2
+
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LINVAPT_CONFIG=/opt/linvapt/config.yaml
+      - TERM=xterm-256color
+
+    stdin_open: true
+    tty: true
+    working_dir: /opt/linvapt
+
+    command: ["linvapt", "--help"]
+
+  # ── Deliberately Vulnerable Target Container ────────────────────────────────
+  # WARNING: INTENTIONALLY INSECURE — for isolated lab use ONLY
+  target:
+    build:
+      context: .
+      dockerfile: Dockerfile.target
+    image: linvapt-target:latest
+    container_name: linvapt-target
+    hostname: vulnerable-target
+
+    # Privileged mode needed for service initialisation inside container
+    privileged: true
+
+    networks:
+      vapt-lab:
+        ipv4_address: 172.28.0.10
+
+    # Expose ports to the host for manual testing (optional)
+    ports:
+      - "2222:22"    # SSH  (avoids conflict with host SSH on port 22)
+      - "2121:21"    # FTP
+      - "8088:80"    # HTTP
+      - "8443:443"   # HTTPS
+      - "3307:3306"  # MySQL (avoids conflict with any local MySQL)
+      - "6380:6379"  # Redis (avoids conflict with any local Redis)
+
+    environment:
+      - TERM=xterm-256color
+
+    stdin_open: true
+    tty: true
+
+    # Keep running even when idle
+    restart: unless-stopped
+
+  # ── Optional: OWASP ZAP Daemon ──────────────────────────────────────────────
+  # Start with: docker compose --profile web-scan up -d zap
+  zap:
+    image: zaproxy/zap-stable:latest
+    container_name: linvapt-zap
+    profiles:
+      - web-scan
+    networks:
+      vapt-lab:
+        ipv4_address: 172.28.0.20
+    ports:
+      - "8080:8080"
+    command: >
+      zap.sh -daemon
+      -host 0.0.0.0
+      -port 8080
+      -config api.key=linvapt-zap-key
+      -config api.addrs.addr.name=.*
+      -config api.addrs.addr.regex=true
+    volumes:
+      - zap-data:/home/zap/.ZAP
+
+# ── Networks ─────────────────────────────────────────────────────────────────
+networks:
+  vapt-lab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  zap-data:
+    driver: local
